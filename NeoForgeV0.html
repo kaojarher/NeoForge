@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeoForge Studio - 雲端視覺化互動創作室</title>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>📓</text></svg>">
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="NeoForge">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%230f172a'><rect width='100' height='100' rx='20' fill='%231e293b'/><text x='5' y='80' font-size='75'>📓</text></svg>">
+
+    <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogIk5lb0ZvcmdlIFN0dWRpbyIsCiAgInNob3J0X25hbWUiOiAiTmVvRm9yZ2UiLAogICJzdGFydF91cmwiOiAiLiIsCiAgImRpc3BsYXkiOiAic3RhbmRhbG9uZSIsCiAgImJhY2tncm91bmRfY29sb3IiOiAiIzBmMTcyYSIsCiAgInRoZW1lX2NvbG9yIjogIiMwZjE3MmEiLAogICJpY29ucyI6IFsKICAgIHsKICAgICAgInNyYyI6ICJkYXRhOmltYWdlL3N2Zyt4bWwsPHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMDAgMTAwJz48cmVjdCB3aWR0aD0nMTAwJyBoZWlnaHQ9JzEwMCcgcng9JzIwJyBmaWxsPScjMWUyOTNiJy8+PHRleHQgeD0nNScgeT0nODAnIGZvbnQtc2l6ZT0nNzUnPk7wnZRPPC90ZXh0Pjwvc3ZnPiIsCiAgICAgICJzaXplcyI6ICI1MTJ4NTEyIiwKICAgICAgInR5cGUiOiAiaW1hZ2Uvc3ZnK3htbCIKICAgIH0KICBdCn0=">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        .canvas-grid {
+            background-size: 20px 20px;
+            background-image: linear-gradient(to right, rgba(0,0,0,0.06) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(0,0,0,0.06) 1px, transparent 1px);
+        }
+        .canvas-obj { touch-action: none; user-select: none; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-slate-950 text-white px-4 py-2 flex items-center justify-between shadow-md z-10">
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2">
+                <span class="text-xl">📓</span>
+                <span class="text-lg font-bold tracking-wider">NeoForge <span class="text-xs bg-amber-500 text-slate-900 px-1.5 rounded font-mono font-black">STUDIO V5</span></span>
+            </div>
+            <div class="flex items-center space-x-1 border-l border-slate-700 pl-4">
+                <button onclick="saveProject()" class="flex items-center space-x-1 hover:bg-slate-800 text-gray-300 hover:text-white px-2 py-1 text-xs rounded transition">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i> <span>儲存專案(.neo)</span>
+                </button>
+                <button onclick="triggerLoadFile()" class="flex items-center space-x-1 hover:bg-slate-800 text-gray-300 hover:text-white px-2 py-1 text-xs rounded transition">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5"></i> <span>開啟舊檔</span>
+                </button>
+                <input type="file" id="project-file-input" class="hidden" accept=".neo" onchange="loadProject(event)">
+            </div>
+            <div class="flex items-center space-x-1 border-l border-slate-700 pl-4 bg-slate-900/60 p-1 rounded-md">
+                <button onclick="handleCloudSave()" class="flex items-center space-x-1 bg-amber-600/20 hover:bg-amber-600 text-amber-400 hover:text-white px-2 py-1 text-xs rounded transition font-semibold">
+                    <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> <span>雲端備存</span>
+                </button>
+                <button onclick="handleCloudLoad()" class="flex items-center space-x-1 bg-sky-600/20 hover:bg-sky-600 text-sky-400 hover:text-white px-2 py-1 text-xs rounded transition font-semibold">
+                    <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i> <span>雲端讀取</span>
+                </button>
+                <span id="gdrive-status" class="text-[10px] text-red-400 px-1 font-mono">載入中...</span>
+            </div>
+            <button onclick="toggleShortcutGuide(true)" class="flex items-center space-x-1 bg-indigo-600/40 hover:bg-indigo-600 text-indigo-300 hover:text-white px-2.5 py-1 text-xs rounded border border-indigo-500/30 transition">
+                <i data-lucide="smartphone"></i> <span>安裝到桌面捷徑</span>
+            </button>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="createNewPage()" class="flex items-center space-x-1 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded text-xs transition">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> <span>新增頁面</span>
+            </button>
+            <button onclick="previewProject()" class="flex items-center space-x-1 bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded text-xs transition font-semibold">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> <span>運行預覽</span>
+            </button>
+            <button onclick="compileProject()" class="flex items-center space-x-1 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-3 py-1.5 rounded text-xs transition shadow">
+                <i data-lucide="package" class="w-3.5 h-3.5"></i> <span>編譯獨立網頁</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="flex-1 flex overflow-hidden relative">
+        <aside class="w-60 bg-white border-r border-gray-200 flex flex-col h-full hidden md:flex">
+            <div class="p-3 bg-gray-50 border-b border-gray-200 font-semibold text-xs text-gray-500 flex items-center justify-between uppercase tracking-wider">
+                <span class="flex items-center space-x-1"><i data-lucide="book-open" class="w-3.5 h-3.5"></i> <span>頁面目錄</span></span>
+            </div>
+            <div id="pages-list" class="flex-1 p-2 space-y-1 overflow-y-auto"></div>
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-slate-200 p-4 overflow-auto items-center justify-start">
+            <div class="w-full max-w-4xl bg-white rounded-lg shadow-sm p-2 mb-3 flex items-center justify-between overflow-x-auto">
+                <div class="flex items-center space-x-1">
+                    <span class="text-[10px] font-bold text-gray-400 px-2 uppercase border-r">多媒體物件</span>
+                    <button onclick="addObject('text')" class="p-2 hover:bg-slate-100 rounded text-gray-700" title="文字標籤"><i data-lucide="type" class="w-4 h-4 text-indigo-600"></i></button>
+                    <button onclick="addObject('button')" class="p-2 hover:bg-slate-100 rounded text-gray-700" title="動作按鈕"><i data-lucide="square" class="w-4 h-4 text-emerald-600"></i></button>
+                    <button onclick="addObject('entry')" class="p-2 hover:bg-slate-100 rounded text-gray-700" title="輸入框"><i data-lucide="text-cursor-input" class="w-4 h-4 text-amber-600"></i></button>
+                </div>
+                <div class="text-xs font-mono font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded" id="current-page-title"></div>
+            </div>
+
+            <div id="canvas-container" class="w-full max-w-4xl aspect-[16/10] bg-white rounded-xl shadow-md border border-slate-300 relative overflow-hidden canvas-grid"></div>
+        </main>
+
+        <aside class="w-[420px] bg-white border-l border-gray-200 flex flex-col h-full hidden lg:flex">
+            <div class="p-3 bg-gray-50 border-b border-gray-200 font-semibold text-xs text-gray-500 flex items-center space-x-1 uppercase tracking-wider">
+                <i data-lucide="sliders" class="w-4 h-4"></i> <span>屬性與全指令產生器精靈</span>
+            </div>
+            <div id="prop-content" class="p-4 flex-1 overflow-y-auto space-y-4"></div>
+        </aside>
+    </div>
+
+    <div id="shortcut-modal" class="fixed inset-0 bg-slate-950 bg-opacity-85 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg overflow-hidden flex flex-col shadow-2xl animate-fade-in">
+            <div class="bg-indigo-950 text-white px-5 py-4 flex justify-between items-center border-b border-indigo-900">
+                <span class="text-sm font-bold flex items-center gap-2">
+                    <span>📓</span> 建立 NeoForge Studio 桌面捷徑快捷
+                </span>
+                <button onclick="toggleShortcutGuide(false)" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-6 space-y-4 text-xs text-gray-600 overflow-y-auto max-h-[75vh]">
+                <p class="text-sm font-medium text-gray-900 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                    本系統已內嵌響應式 Web Manifest 引擎。您可以將此網頁直接安裝在手機或電腦桌面上，屆時將會以 <b>📓 專屬精緻圖示</b> 作為獨立應用程式獨立運行！
+                </p>
+                <div class="space-y-3">
+                    <div class="border-l-4 border-sky-500 pl-3">
+                        <h4 class="font-bold text-gray-900 flex items-center gap-1"><i data-lucide="apple" class="w-4 h-4 text-gray-800"></i> Apple iOS (iPhone / iPad)</h4>
+                        <p class="mt-1 leading-relaxed">請使用 <b>Safari 瀏覽器</b>開啟本網頁 ➡️ 點擊下方導覽列的<b>「分享」按鈕</b>（方框加向上箭頭） ➡️ 下拉選取<b>「加入主畫面」</b>即可。</p>
+                    </div>
+                    <div class="border-l-4 border-emerald-500 pl-3">
+                        <h4 class="font-bold text-gray-900 flex items-center gap-1"><i data-lucide="android" class="w-4 h-4 text-emerald-600"></i> Android 安卓系統</h4>
+                        <p class="mt-1 leading-relaxed">請使用 <b>Chrome 瀏覽器</b>開啟本網頁 ➡️ 點擊右上角<b>「三點功能選單」</b> ➡️ 選擇<b>「安裝應用程式」</b>或<b>「加入主畫面」</b>即可。</p>
+                    </div>
+                    <div class="border-l-4 border-amber-500 pl-3">
+                        <h4 class="font-bold text-gray-900 flex items-center gap-1"><i data-lucide="monitor" class="w-4 h-4 text-amber-600"></i> Windows 電腦桌面</h4>
+                        <p class="mt-1 leading-relaxed">使用 <b>Chrome / Edge 瀏覽器</b>開啟本網頁 ➡️ 觀察瀏覽器最上方<b>網址列右側</b>，會出現一個<b>「安裝 NeoForge Studio」的小圖示</b>（或點選瀏覽器右上角選單 ➡️ 應用程式 ➡️ 安裝此站台）即可建立專屬桌面 App。</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gray-50 px-5 py-3 border-t border-gray-100 flex justify-end">
+                <button onclick="toggleShortcutGuide(false)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-5 py-2 rounded-lg transition font-bold shadow-md">我知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="preview-modal" class="fixed inset-0 bg-slate-950 bg-opacity-80 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-4xl overflow-hidden flex flex-col shadow-2xl relative">
+            <div class="bg-slate-900 text-white px-4 py-2 flex justify-between items-center">
+                <span class="text-xs font-mono text-amber-400 flex items-center gap-2"><i data-lucide="monitor" class="w-4 h-4"></i> NEOFORGE ENVIRONMENT INTERACTIVE RUNTIME</span>
+                <button onclick="closePreview()" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <div id="preview-runtime" class="w-full aspect-[16/10] bg-white relative overflow-hidden"></div>
+            <div id="runtime-sticky-note" class="absolute inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+                <div class="bg-yellow-50 border-2 border-yellow-400 rounded-lg shadow-2xl p-5 max-w-md w-full">
+                    <div class="flex items-center space-x-2 text-yellow-800 font-bold text-sm mb-2">
+                        <i data-lucide="sticky-note" class="w-4 h-4"></i> <span id="sticky-title">系統提示便簽</span>
+                    </div>
+                    <p id="sticky-text" class="text-xs text-gray-700 leading-relaxed font-sans mb-4"></p>
+                    <button onclick="document.getElementById('runtime-sticky-note').className='hidden'" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white text-xs py-1.5 rounded font-semibold transition">確認關閉便簽</button>
+                </div>
+            </div>
+            <div class="bg-slate-100 p-2 text-[11px] font-mono text-gray-600 px-4"><span id="debug-variables">變數池: {}</span></div>
+        </div>
+    </div>
+
+    <div id="cloud-modal" class="fixed inset-0 bg-slate-950 bg-opacity-70 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-md overflow-hidden flex flex-col shadow-2xl">
+            <div class="bg-slate-900 text-white px-4 py-3 flex justify-between items-center">
+                <span class="text-xs font-mono text-sky-400 flex items-center gap-2"><i data-lucide="cloud" class="w-4 h-4"></i> 從 Google Drive 讀取專案</span>
+                <button onclick="toggleCloudModal(false)" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <div id="cloud-file-list" class="p-4 flex-1 max-h-64 overflow-y-auto space-y-2 text-xs">
+                <p class="text-gray-400 text-center py-4">正在載入雲端專案列表...</p>
+            </div>
+            <div class="bg-gray-50 px-4 py-3 border-t border-gray-100 flex justify-end">
+                <button onclick="toggleCloudModal(false)" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs px-4 py-2 rounded transition">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+    <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+
+    <script>
+        // ======================= Google API 設定資訊 =======================
+        const CLIENT_ID = '375971288943-097rhbub5h2d06f1g5lqs60in6pofj22.apps.googleusercontent.com';
+        const SCOPES = 'https://www.googleapis.com/auth/drive.file';
+        
+        let gapiInited = false;
+        let gisInited = false;
+        let tokenClient;
+        let currentAccessToken = null;
+        let currentCloudFileId = null;
+
+        // 預設專案資料結構
+        let projectData = {
+            currentPageIndex: 0,
+            pages: [
+                {
+                    id: "page_1",
+                    name: "主畫面 (頁面 1)",
+                    objects: [
+                        { id: "obj_1", type: "text", content: "歡迎來到全新進化 NeoForge Studio！", top: 12, left: 15, size: 20, color: "#1e293b" },
+                        { id: "obj_2", type: "text", content: "創作者：[Name] | 幸運：[Lucky] | 長度：[MyLen]", top: 25, left: 15, size: 15, color: "#4f46e5" },
+                        { id: "obj_3", type: "entry", variable: "Name", content: "工匠大師", top: 38, left: 15, size: 14, width: 140 },
+                        { id: "obj_4", type: "button", content: "測試核心腳本組件與音效", top: 52, left: 15, size: 13, color: "#ffffff", bg: "#f59e0b", script: "Math([Lucky], 7 * 7)\nStrLen([MyLen], [Name])\nPlaySound(ding)" }
+                    ]
+                }
+            ]
+        };
+
+        let runtimeVariables = { "Name": "工匠大師", "Lucky": 10, "MyLen": 4 };
+        let selectedObjectId = null;
+
+        window.onload = function() { 
+            renderPagesList(); 
+            renderCanvas(); 
+            clearPropertiesPanel(); 
+            setTimeout(verifyScriptsLoading, 3000);
+        };
+
+        // 開關桌面安裝指引彈窗
+        function toggleShortcutGuide(show) {
+            const m = document.getElementById('shortcut-modal');
+            if (show) m.classList.remove('hidden'); else m.classList.add('hidden');
+        }
+
+        // ==================== 🔐 Google API 底層驗證處理 ====================
+        function gapiLoaded() { gapi.load('client', async () => { try { await gapi.client.init({}); gapiInited = true; updateAuthUI(); } catch (e) {} }); }
+        function gisLoaded() { try { tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPES, callback: '' }); gisInited = true; updateAuthUI(); } catch (e) {} }
+        function verifyScriptsLoading() { if (!gapiInited || !gisInited) { const s = document.getElementById('gdrive-status'); s.innerText = "本地調試就緒"; s.className = "text-[10px] text-amber-500 font-bold px-1"; } }
+        function updateAuthUI() { if (gapiInited && gisInited) { const s = document.getElementById('gdrive-status'); s.innerText = "雲端同步就緒"; s.className = "text-[10px] text-emerald-400 px-1 font-mono font-bold animate-pulse"; } }
+        
+        function ensureAuth(callback) {
+            if (window.location.protocol === 'file:') {
+                alert("⚠️ 請注意！Google API 不支援直接雙擊開啟的 'file://' 協定。\n請利用 Web 伺服器網址（如 http://localhost）運行本程式，方可連線雲端硬碟。");
+                return;
+            }
+            if (!gapiInited || !gisInited) { alert("雲端組件尚未就緒，請確認網路或刷新頁面。"); return; }
+            if (currentAccessToken) { gapi.client.setToken({ access_token: currentAccessToken }); callback(); } else {
+                tokenClient.callback = async (resp) => {
+                    if (resp.error !== undefined) { alert("授權失敗: " + resp.error); throw (resp); }
+                    currentAccessToken = resp.access_token;
+                    gapi.client.setToken({ access_token: currentAccessToken });
+                    const s = document.getElementById('gdrive-status'); s.innerText = "已連線"; s.className = "text-[10px] text-indigo-400 px-1 font-mono font-bold";
+                    callback();
+                };
+                tokenClient.requestAccessToken({ prompt: 'consent' });
+            }
+        }
+
+        function handleCloudSave() {
+            ensureAuth(() => {
+                let name = prompt("請輸入雲端專案檔案名稱：", "neoforge_project.neo");
+                if (!name) return; if (!name.endsWith('.neo')) name += '.neo';
+                const boundary = 'foo_bar_baz'; const delimiter = "\r\n--" + boundary + "\r\n"; const close_delim = "\r\n--" + boundary + "--";
+                const metadata = { 'name': name, 'mimeType': 'application/json' };
+                const multipartRequestBody = delimiter + 'Content-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(metadata) + delimiter + 'Content-Type: application/json\r\n\r\n' + JSON.stringify(projectData) + close_delim;
+                let path = '/upload/drive/v3/files'; let method = 'POST';
+                if (currentCloudFileId) { path = '/upload/drive/v3/files/' + currentCloudFileId; method = 'PATCH'; }
+                gapi.client.request({ 'path': path, 'method': method, 'params': {'uploadType': 'multipart'}, 'headers': {'Content-Type': 'multipart/related; boundary="' + boundary + '"'}, 'body': multipartRequestBody }).execute((file) => {
+                    if (file && file.id) { currentCloudFileId = file.id; alert("🎉 專案已成功同步備份至您的 Google Drive！"); } else { alert("儲存失敗，請檢查 GCP JavaScript 來源設定。"); }
+                });
+            });
+        }
+
+        function handleCloudLoad() {
+            ensureAuth(() => {
+                toggleCloudModal(true);
+                document.getElementById('cloud-file-list').innerHTML = '<p class="text-gray-400 text-center py-4 animate-pulse">正在索取雲端檔案清單...</p>';
+                gapi.client.request({ 'path': '/drive/v3/files', 'method': 'GET', 'params': { 'q': "name contains '.neo' and trashed = false", 'fields': 'files(id, name, createdTime)' } }).execute((resp) => {
+                    const container = document.getElementById('cloud-file-list'); container.innerHTML = ''; const files = resp.files || [];
+                    if (files.length === 0) { container.innerHTML = `<p class="text-gray-400 text-center py-4">找無任何 NeoForge 雲端檔案。</p>`; return; }
+                    files.forEach(file => {
+                        const row = document.createElement('div'); row.className = "flex items-center justify-between p-2 border border-gray-100 hover:bg-slate-50 rounded-lg transition cursor-pointer text-xs";
+                        row.onclick = () => {
+                            gapi.client.request({ 'path': '/drive/v3/files/' + file.id, 'method': 'GET', 'params': {'alt': 'media'} }).execute((res) => {
+                                let parsed = (typeof res === 'string') ? JSON.parse(res) : res; if (res.result) parsed = res.result;
+                                if (parsed && parsed.pages) { projectData = parsed; projectData.currentPageIndex = 0; selectedObjectId = null; currentCloudFileId = file.id; renderPagesList(); renderCanvas(); clearPropertiesPanel(); toggleCloudModal(false); alert(`🎉 已成功從雲端回復專案：${file.name}`); }
+                            });
+                        };
+                        row.innerHTML = `<div class="truncate">💾 ${file.name}</div><button class="bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded text-[11px]">載入</button>`;
+                        container.appendChild(row);
+                    });
+                });
+            });
+        }
+        function toggleCloudModal(show) { const m = document.getElementById('cloud-modal'); if (show) m.classList.remove('hidden'); else m.classList.add('hidden'); }
+
+        // ==================== 🎛️ 指令產生器精靈面板 ====================
+        function renderPropertiesPanel(obj) {
+            const container = document.getElementById('prop-content');
+            container.innerHTML = `
+                <div class="text-[11px] bg-slate-100 p-2 rounded font-mono text-gray-600">ID: ${obj.id} | 類型: ${obj.type.toUpperCase()}</div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">主要顯示內容 / 綁定變數</label>
+                    <input id="p-content" type="text" class="w-full text-xs border p-2 rounded focus:ring-1 focus:ring-amber-400" value="${obj.type==='entry'?obj.variable:obj.content}">
+                </div>
+                
+                <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                    <label class="block text-xs font-bold text-amber-800 flex items-center gap-1">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 選擇 NeoForge 核心功能指令
+                    </label>
+                    <select id="wizard-select" onchange="toggleWizardFields()" class="w-full text-xs border border-amber-300 p-2 rounded bg-white text-gray-700 font-medium">
+                        <option value="">-- 請選擇指令動作 --</option>
+                        <optgroup label="📂 頁面導覽控制 (Page)">
+                            <option value="GotoPage">GotoPage (跳转指定頁面)</option>
+                            <option value="NextPage">NextPage (前往下一頁)</option>
+                            <option value="PrevPage">PrevPage (返回上一頁)</option>
+                        </optgroup>
+                        <optgroup label="💬 畫面互動提示 (Interaction)">
+                            <option value="Alert">Alert (警告彈窗)</option>
+                            <option value="StickyNote">StickyNote (顯示高級黃色便簽)</option>
+                            <option value="FlashObject">FlashObject (使物件閃爍特效)</option>
+                            <option value="HideObject">HideObject (隱藏目標物件)</option>
+                            <option value="ShowObject">ShowObject (顯示目標物件)</option>
+                        </optgroup>
+                        <optgroup label="🧮 數據運算與變數 (Variables & Math)">
+                            <option value="SetVar">SetVar (變數賦值寫入)</option>
+                            <option value="ClearVar">ClearVar (清空指定變數)</option>
+                            <option value="Math">Math (執行數學公式計算)</option>
+                        </optgroup>
+                        <optgroup label="🔤 字串動態處理 (String)">
+                            <option value="StrLen">StrLen (獲取字串長度)</option>
+                            <option value="StrUpper">StrUpper (字串轉大寫字母)</option>
+                            <option value="StrLower">StrLower (字串轉小寫字母)</option>
+                        </optgroup>
+                        <optgroup label="🎵 多媒體與系統 (Media/System)">
+                            <option value="PlaySound">PlaySound (播放特定合成音效)</option>
+                            <option value="StopSound">StopSound (停止音效模擬)</option>
+                            <option value="OpenFile">OpenFile (瀏覽器開啟鏈接網址)</option>
+                        </optgroup>
+                    </select>
+                    <div id="wizard-fields" class="space-y-2 hidden bg-white p-2 rounded border border-amber-100 text-xs shadow-inner"></div>
+                    <button onclick="insertGeneratedAction()" class="w-full bg-amber-500 text-white font-bold text-xs py-1.5 rounded transition hover:bg-amber-600">插入指令至腳本</button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-indigo-700 uppercase mb-1">NeoScript 腳本執行區</label>
+                    <textarea id="p-script" rows="5" class="w-full text-xs font-mono border border-indigo-200 p-2 bg-slate-50 rounded focus:ring-1 focus:ring-indigo-400 outline-none" placeholder="每行一條指令...">${obj.script || ''}</textarea>
+                </div>
+                <button onclick="deleteObject('${obj.id}')" class="w-full bg-red-50 text-red-600 text-xs py-1.5 rounded border border-red-200 hover:bg-red-100">刪除此元件</button>
+            `;
+
+            container.oninput = (e) => {
+                if(e.target.id === 'p-content') { if(obj.type === 'entry') obj.variable = e.target.value; else obj.content = e.target.value; }
+                if(e.target.id === 'p-script') obj.script = e.target.value;
+                renderCanvas();
+            };
+            lucide.createIcons();
+        }
+
+        function toggleWizardFields() {
+            const act = document.getElementById('wizard-select').value;
+            const box = document.getElementById('wizard-fields');
+            if(!act) { box.classList.add('hidden'); return; }
+            box.classList.remove('hidden');
+
+            let html = "";
+            if (act === 'GotoPage') html = `<label class="font-semibold text-gray-600">跳轉目標頁碼：</label><input id="wiz-1" type="number" class="w-full border p-1 rounded bg-slate-50" value="1">`;
+            else if (act === 'Alert') html = `<label class="font-semibold text-gray-600">提示文字：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50" placeholder="哈囉！[Name]">`;
+            else if (act === 'StickyNote') html = `<label class="font-semibold text-gray-600">通知標題：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50" value="系統通告"><label class="font-semibold text-gray-600 mt-1 block">便簽內文：</label><input id="wiz-2" type="text" class="w-full border p-1 rounded bg-slate-50" placeholder="支援變數 [Lucky]">`;
+            else if (act === 'FlashObject' || act === 'HideObject' || act === 'ShowObject') html = `<label class="font-semibold text-gray-600">目標物件 ID (如 obj_1)：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50 font-mono" placeholder="obj_1">`;
+            else if (act === 'SetVar') html = `<label class="font-semibold text-gray-600">變數名稱：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50 font-mono" placeholder="Score"><label class="font-semibold text-gray-600 mt-1 block">賦值內容值：</label><input id="wiz-2" type="text" class="w-full border p-1 rounded bg-slate-50" placeholder="100 或 勇者">`;
+            else if (act === 'ClearVar') html = `<label class="font-semibold text-gray-600">要清空的變數名：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50 font-mono" placeholder="Score">`;
+            else if (act === 'Math') html = `<label class="font-semibold text-gray-600">結果變數名：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50 font-mono" placeholder="Lucky"><label class="font-semibold text-gray-600 mt-1 block">運算式：</label><input id="wiz-2" type="text" class="w-full border p-1 rounded bg-slate-50 font-mono" placeholder="[Lucky] + 5">`;
+            else if (act === 'StrLen' || act === 'StrUpper' || act === 'StrLower') html = `<label class="font-semibold text-gray-600">結果變數名：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50 font-mono" placeholder="MyResult"><label class="font-semibold text-gray-600 mt-1 block">目標處理文本：</label><input id="wiz-2" type="text" class="w-full border p-1 rounded bg-slate-50" placeholder="[Name]">`;
+            else if (act === 'PlaySound') html = `<label class="font-semibold text-gray-600">內建聲音類型：</label><select id="wiz-1" class="w-full border p-1 rounded bg-slate-50"><option value="ding">ding (輕快通知)</option><option value="buzz">buzz (警示錯誤)</option></select>`;
+            else if (act === 'OpenFile') html = `<label class="font-semibold text-gray-600">外部 URL 網址：</label><input id="wiz-1" type="text" class="w-full border p-1 rounded bg-slate-50" value="https://www.google.com">`;
+            else html = `<p class="text-gray-400">此指令免填參數，直接點選插入即可。</p>`;
+            
+            box.innerHTML = html;
+        }
+
+        function insertGeneratedAction() {
+            const act = document.getElementById('wizard-select').value;
+            const tbox = document.getElementById('p-script'); if(!act || !tbox) return;
+            const w1 = document.getElementById('wiz-1')?.value || ''; const w2 = document.getElementById('wiz-2')?.value || '';
+
+            let code = "";
+            if (act === 'GotoPage') code = `GotoPage(${w1})`;
+            else if (act === 'NextPage') code = `NextPage()`;
+            else if (act === 'PrevPage') code = `PrevPage()`;
+            else if (act === 'Alert') code = `Alert(${w1})`;
+            else if (act === 'StickyNote') code = `StickyNote(${w1}, ${w2})`;
+            else if (act === 'FlashObject') code = `FlashObject(${w1})`;
+            else if (act === 'HideObject') code = `HideObject(${w1})`;
+            else if (act === 'ShowObject') code = `ShowObject(${w1})`;
+            else if (act === 'SetVar') code = `SetVar([${w1}], ${w2})`;
+            else if (act === 'ClearVar') code = `ClearVar([${w1}])`;
+            else if (act === 'Math') code = `Math([${w1}], ${w2})`;
+            else if (act === 'StrLen') code = `StrLen([${w1}], ${w2})`;
+            else if (act === 'StrUpper') code = `StrUpper([${w1}], ${w2})`;
+            else if (act === 'StrLower') code = `StrLower([${w1}], ${w2})`;
+            else if (act === 'PlaySound') code = `PlaySound(${w1})`;
+            else if (act === 'StopSound') code = `StopSound()`;
+            else if (act === 'OpenFile') code = `OpenFile(${w1})`;
+
+            if (tbox.value.trim() !== "") tbox.value += "\n" + code; else tbox.value = code;
+            tbox.dispatchEvent(new Event('input', { bubbles: true }));
+            document.getElementById('wizard-select').value = ""; document.getElementById('wizard-fields').classList.add('hidden');
+        }
+
+        // ==================== ⚙️ 核心虛擬模擬執行機 (Runtime) ====================
+        function parseVariablesInString(str) {
+            if (typeof str !== 'string') return str;
+            return str.replace(/\[([^\]]+)\]/g, (m, v) => runtimeVariables[v] !== undefined ? runtimeVariables[v] : 0);
+        }
+
+        function executeProNeoScript(scriptText) {
+            if (!scriptText) return;
+            const lines = scriptText.split('\n');
+            lines.forEach(line => {
+                let ln = line.trim(); if(ln === "" || ln.startsWith("#")) return;
+                
+                if (ln.search(/^GotoPage/i) !== -1) {
+                    let m = ln.match(/^GotoPage\(([^)]+)\)/i); if (m) renderRuntimePage(parseInt(m[1]) - 1);
+                } else if (ln.search(/^NextPage/i) !== -1) {
+                    let n = projectData.currentPageIndex + 1; if(n < projectData.pages.length) renderRuntimePage(n);
+                } else if (ln.search(/^PrevPage/i) !== -1) {
+                    let p = projectData.currentPageIndex - 1; if(p >= 0) renderRuntimePage(p);
+                } else if (ln.search(/^Alert/i) !== -1) {
+                    let m = ln.match(/^Alert\(([^)]+)\)/i); if (m) alert(parseVariablesInString(m[1]));
+                } else if (ln.search(/^StickyNote/i) !== -1) {
+                    let m = ln.match(/^StickyNote\(([^,]+)\s*,\s*([^)]+)\)/i);
+                    if (m) {
+                        document.getElementById('sticky-title').innerText = parseVariablesInString(m[1].trim());
+                        document.getElementById('sticky-text').innerText = parseVariablesInString(m[2].trim());
+                        document.getElementById('runtime-sticky-note').className = 'absolute inset-0 bg-black/40 flex items-center justify-center p-4 z-50';
+                    }
+                } else if (ln.search(/^FlashObject/i) !== -1) {
+                    let m = ln.match(/^FlashObject\(([^)]+)\)/i);
+                    if (m) {
+                        const tid = m[1].trim(); const tel = document.getElementById('runtime-' + tid);
+                        if(tel) {
+                            tel.style.transition = 'opacity 0.15s'; tel.style.opacity = '0';
+                            setTimeout(() => tel.style.opacity = '1', 150); setTimeout(() => tel.style.opacity = '0', 300);
+                            setTimeout(() => tel.style.opacity = '1', 450);
+                        }
+                    }
+                } else if (ln.search(/^HideObject/i) !== -1) {
+                    let m = ln.match(/^HideObject\(([^)]+)\)/i);
+                    if (m) { const tel = document.getElementById('runtime-' + m[1].trim()); if(tel) tel.classList.add('hidden'); }
+                } else if (ln.search(/^ShowObject/i) !== -1) {
+                    let m = ln.match(/^ShowObject\(([^)]+)\)/i);
+                    if (m) { const tel = document.getElementById('runtime-' + m[1].trim()); if(tel) tel.classList.remove('hidden'); }
+                } else if (ln.search(/^SetVar/i) !== -1) {
+                    let m = ln.match(/^SetVar\(\s*\[([^\]]+)\]\s*,\s*(.+?)\s*\)$/i);
+                    if (m) { runtimeVariables[m[1]] = parseVariablesInString(m[2]); }
+                } else if (ln.search(/^ClearVar/i) !== -1) {
+                    let m = ln.match(/^ClearVar\(\s*\[([^\]]+)\]\s*\)$/i); if (m) runtimeVariables[m[1]] = "";
+                } else if (ln.search(/^Math/i) !== -1) {
+                    let m = ln.match(/^Math\(\s*\[([^\]]+)\]\s*,\s*(.+?)\s*\)$/i);
+                    if (m) { try { runtimeVariables[m[1]] = eval(parseVariablesInString(m[2])); } catch(e) { runtimeVariables[m[1]] = 0; } }
+                } else if (ln.search(/^StrLen/i) !== -1) {
+                    let m = ln.match(/^StrLen\(\s*\[([^\]]+)\]\s*,\s*(.+?)\s*\)$/i);
+                    if (m) { runtimeVariables[m[1]] = String(parseVariablesInString(m[2])).length; }
+                } else if (ln.search(/^StrUpper/i) !== -1) {
+                    let m = ln.match(/^StrUpper\(\s*\[([^\]]+)\]\s*,\s*(.+?)\s*\)$/i);
+                    if (m) { runtimeVariables[m[1]] = String(parseVariablesInString(m[2])).toUpperCase(); }
+                } else if (ln.search(/^StrLower/i) !== -1) {
+                    let m = ln.match(/^StrLower\(\s*\[([^\]]+)\]\s*,\s*(.+?)\s*\)$/i);
+                    if (m) { runtimeVariables[m[1]] = String(parseVariablesInString(m[2])).toLowerCase(); }
+                } else if (ln.search(/^OpenFile/i) !== -1) {
+                    let m = ln.match(/^OpenFile\(([^)]+)\)/i); if (m) window.open(parseVariablesInString(m[1]), '_blank');
+                } else if (ln.search(/^PlaySound/i) !== -1) {
+                    let m = ln.match(/^PlaySound\(([^)]+)\)/i);
+                    if (m) {
+                        const ctx = new(window.AudioContext || window.webkitAudioContext)(); const osc = ctx.createOscillator(); const gn = ctx.createGain();
+                        osc.connect(gn); gn.connect(ctx.destination); osc.frequency.setValueAtTime(m[1].trim()==='ding'?600:180, ctx.currentTime);
+                        gn.gain.setValueAtTime(0.2, ctx.currentTime); gn.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime+0.3);
+                        osc.start(); osc.stop(ctx.currentTime+0.3);
+                    }
+                }
+            });
+            const dbg = document.getElementById('debug-variables'); if(dbg) dbg.innerText = `全域變數池: ` + JSON.stringify(runtimeVariables);
+        }
+
+        // ==================== 🧱 編輯核心骨幹 ====================
+        function renderPagesList() {
+            const container = document.getElementById('pages-list'); container.innerHTML = '';
+            projectData.pages.forEach((page, index) => {
+                const isActive = index === projectData.currentPageIndex; const item = document.createElement('div');
+                item.className = `flex items-center p-2 rounded-lg text-xs cursor-pointer ${isActive ? 'bg-amber-50 text-amber-700 font-bold border-l-4 border-amber-500' : 'text-gray-600 hover:bg-gray-50'}`;
+                item.onclick = () => { projectData.currentPageIndex = index; selectedObjectId = null; renderPagesList(); renderCanvas(); clearPropertiesPanel(); };
+                item.innerHTML = `<span class="truncate">📄 ${page.name}</span>`; container.appendChild(item);
+            });
+            document.getElementById('current-page-title').innerText = `當前編輯頁：${projectData.pages[projectData.currentPageIndex].name}`;
+        }
+
+        function createNewPage() {
+            projectData.pages.push({ id: `page_${Date.now()}`, name: `自訂頁面 ${projectData.pages.length + 1}`, objects: [] });
+            projectData.currentPageIndex = projectData.pages.length - 1; renderPagesList(); renderCanvas();
+        }
+
+        function renderCanvas() {
+            const canvas = document.getElementById('canvas-container'); canvas.innerHTML = '';
+            projectData.pages[projectData.currentPageIndex].objects.forEach(obj => {
+                const el = document.createElement('div'); el.id = obj.id;
+                el.className = `absolute canvas-obj border border-dashed p-1 rounded ${selectedObjectId === obj.id ? 'border-amber-500 ring-2 ring-amber-100 bg-amber-50/10' : 'border-transparent hover:border-gray-400'}`;
+                el.style.top = `${obj.top}%`; el.style.left = `${obj.left}%`;
+
+                if (obj.type === 'text') el.innerHTML = `<span style="font-size:${obj.size}px; color:${obj.color || '#1e293b'}; font-weight:bold;">${obj.content}</span>`;
+                else if (obj.type === 'button') el.innerHTML = `<button style="background-color:${obj.bg || '#4f46e5'}" class="px-4 py-1.5 rounded text-xs font-medium text-white shadow pointer-events-none">${obj.content}</button>`;
+                else if (obj.type === 'entry') el.innerHTML = `<input type="text" value="[變數: ${obj.variable}]" style="width:${obj.width}px" class="border p-1 rounded bg-amber-50/40 text-xs pointer-events-none">`;
+
+                el.onclick = (e) => { e.stopPropagation(); selectObject(obj.id); };
+                el.onmousedown = function(e) {
+                    e.preventDefault(); selectObject(obj.id); let startX = e.clientX, startY = e.clientY;
+                    document.onmousemove = function(e) {
+                        obj.left = Math.min(Math.max(0, obj.left + ((e.clientX - startX) / canvas.clientWidth) * 100), 90);
+                        obj.top = Math.min(Math.max(0, obj.top + ((e.clientY - startY) / canvas.clientHeight) * 100), 92);
+                        el.style.left = obj.left + '%'; el.style.top = obj.top + '%'; startX = e.clientX; startY = e.clientY;
+                    };
+                    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; renderPropertiesPanel(obj); };
+                };
+                canvas.appendChild(el);
+            });
+            lucide.createIcons();
+        }
+
+        function selectObject(id) { selectedObjectId = id; renderCanvas(); const obj = projectData.pages[projectData.currentPageIndex].objects.find(o => o.id === id); if(obj) renderPropertiesPanel(obj); }
+        function clearPropertiesPanel() { document.getElementById('prop-content').innerHTML = `<div class="text-center text-gray-400 py-8"><p class="text-xs">請點選畫布物件設定屬性並使用精靈</p></div>`; }
+        function triggerLoadFile() { document.getElementById('project-file-input').click(); }
+
+        function saveProject() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projectData));
+            const a = document.createElement('a'); a.setAttribute("href", dataStr); a.setAttribute("download", "neoforge_project.neo"); a.click();
+        }
+        
+        function loadProject(e) {
+            const file = e.target.files[0]; if (!file) return; const r = new FileReader();
+            r.onload = function(evt) {
+                try {
+                    const p = JSON.parse(evt.target.result); if(p.pages) { projectData = p; projectData.currentPageIndex = 0; selectedObjectId = null; currentCloudFileId = null; renderPagesList(); renderCanvas(); clearPropertiesPanel(); alert("NeoForge 專案載入成功！"); }
+                } catch(err) { alert("讀取失敗"); }
+            }; r.readAsText(file);
+        }
+
+        function addObject(type) {
+            let n = { id: `obj_${Date.now()}`, type: type, top: 30, left: 30, content: "新增多媒體物件", size: 14, script: "" };
+            if(type === 'entry') { n.variable = "NewVar"; n.width = 140; } projectData.pages[projectData.currentPageIndex].objects.push(n); selectObject(n.id);
+        }
+
+        function deleteObject(id) { projectData.pages[projectData.currentPageIndex].objects = projectData.pages[projectData.currentPageIndex].objects.filter(o => o.id !== id); selectedObjectId = null; renderCanvas(); clearPropertiesPanel(); }
+
+        // ==================== 🚀 獨立執行機與預覽環境 ====================
+        function renderRuntimePage(pIdx) {
+            projectData.currentPageIndex = pIdx; const c = document.getElementById('preview-runtime'); c.innerHTML = ''; if (!projectData.pages[pIdx]) return;
+            projectData.pages[pIdx].objects.forEach(obj => {
+                const el = document.createElement('div'); el.className = "absolute"; el.id = 'runtime-' + obj.id; el.style.top = `${obj.top}%`; el.style.left = `${obj.left}%`;
+                const refresh = () => {
+                    if (obj.type === 'text') el.innerHTML = `<span style="font-size:${obj.size}px; font-weight:bold;">${parseVariablesInString(obj.content)}</span>`;
+                    else if (obj.type === 'button') {
+                        el.innerHTML = `<button style="background-color:${obj.bg || '#4f46e5'}" class="px-4 py-1.5 text-white rounded text-xs font-semibold hover:opacity-90">${parseVariablesInString(obj.content)}</button>`;
+                        el.onclick = () => { executeProNeoScript(obj.script); renderRuntimePage(projectData.currentPageIndex); };
+                    } else if (obj.type === 'entry') {
+                        if(runtimeVariables[obj.variable] === undefined) runtimeVariables[obj.variable] = obj.content;
+                        el.innerHTML = `<input type="text" value="${runtimeVariables[obj.variable]}" style="width:${obj.width}px" class="border-2 p-1 rounded text-xs shadow-inner">`;
+                        el.querySelector('input').oninput = (e) => { runtimeVariables[obj.variable] = e.target.value; renderRuntimePage(projectData.currentPageIndex); };
+                    }
+                };
+                refresh(); c.appendChild(el);
+            });
+        }
+        function previewProject() { document.getElementById('preview-modal').classList.remove('hidden'); renderRuntimePage(0); }
+        function closePreview() { document.getElementById('preview-modal').classList.add('hidden'); }
+
+        // ==================== 📦 獨立 HTML 打包編譯器 ====================
+        function compileProject() {
+            const compiledHtml = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>NeoForge Studio - 獨立編譯作品<\/title><script src="https://cdn.tailwindcss.com"><\/script><\/head><body class="bg-slate-900 min-h-screen flex items-center justify-center relative"><div id="view" class="w-full max-w-4xl aspect-[16/10] bg-white rounded-xl relative overflow-hidden shadow-2xl"><\/div><div id="sn" class="absolute inset-0 bg-black/40 hidden items-center justify-center p-4 z-50"><div class="bg-yellow-50 border-2 border-yellow-400 rounded-lg p-5 max-w-md w-full"><h4 id="st" class="font-bold text-yellow-800 text-sm mb-2"><\/h4><p id="sk" class="text-xs text-gray-700 mb-4"><\/p><button onclick=\"document.getElementById('sn').className='hidden'\" class=\"w-full bg-yellow-600 text-white text-xs py-1.5 rounded font-bold\">關閉<\/button><\/div><\/div><script>const data = ${JSON.stringify(projectData)}; let cur=0; let vars = {"Name":"工匠大師","Lucky":10}; function parse(s){return typeof s==='string'?s.replace(/\\133([^\\135]+)\\135/g,(m,v)=>vars[v]!==undefined?vars[v]:0):s} function exec(txt){if(!txt)return;txt.split('\\n').forEach(l=>{let ln=l.trim();if(ln.search(/^GotoPage/i)!==-1){let m=ln.match(/^GotoPage\\(([^)]+)\\)/i);if(m)render(parseInt(m[1])-1)}else if(ln.search(/^NextPage/i)!==-1){if(cur+1<data.pages.length)render(cur+1)}else if(ln.search(/^PrevPage/i)!==-1){if(cur-1>=0)render(cur-1)}else if(ln.search(/^Alert/i)!==-1){let m=ln.match(/^Alert\\(([^)]+)\\)/i);if(m)alert(parse(m[1]))}else if(ln.search(/^StickyNote/i)!==-1){let m=ln.match(/^StickyNote\\(([^,]+)\\s*,\\s*([^)]+)\\)/i);if(m){document.getElementById('st').innerText=parse(m[1]);document.getElementById('sk').innerText=parse(m[2]);document.getElementById('sn').className='absolute inset-0 bg-black/40 flex items-center justify-center p-4 z-50'}}else if(ln.search(/^SetVar/i)!==-1){let m=ln.match(/^SetVar\\(\\s*\\133([^\\135]+)\\135\\s*,\\s*(.+?)\\s*\\)/i);if(m)vars[m[1]]=parse(m[2])}else if(ln.search(/^Math/i)!==-1){let m=ln.match(/^Math\\(\\s*\\133([^\\135]+)\\135\\s*,\\s*(.+?)\\s*\\)/i);if(m){try{vars[m[1]]=eval(parse(m[2]))}catch(e){vars[m[1]]=0}}}else if(ln.search(/^StrLen/i)!==-1){let m=ln.match(/^StrLen\\(\\s*\\133([^\\135]+)\\135\\s*,\\s*(.+?)\\s*\\)/i);if(m)vars[m[1]]=String(parse(m[2])).length}else if(ln.search(/^OpenFile/i)!==-1){let m=ln.match(/^OpenFile\\(([^)]+)\\)/i);if(m)window.open(parse(m[1]),'_blank')}})} function render(idx){cur=idx;const c=document.getElementById('view');c.innerHTML='';if(!data.pages[idx])return;data.pages[idx].objects.forEach(obj=>{const e=document.createElement('div');e.className="absolute";e.id='runtime-'+obj.id;e.style.top=obj.top+'%';e.style.left=obj.left+'%';if(obj.type==='text')e.innerHTML='<span style=\"font-size:\'+obj.size+\'px;font-weight:bold;\">\'+parse(obj.content)+\'<\/span>\';else if(obj.type==='button'){e.innerHTML='<button style=\"background-color:\'+(obj.bg||\'#4f46e5\')+\'\" class=\"px-4 py-1.5 text-white text-xs rounded font-semibold shadow\">\'+parse(obj.content)+\'<\/button>\';e.onclick=()=>{exec(obj.script);render(cur)}}else if(obj.type==='entry'){if(vars[obj.variable]===undefined)vars[obj.variable]=obj.content;e.innerHTML='<input type=\"text\" value=\"\'+vars[obj.variable]+\'\" class=\"border p-1 text-xs\">';e.querySelector(\'input\').oninput=(evt)=>{vars[obj.variable]=evt.target.value;render(cur)}}c.appendChild(e)})}window.onload=()=>render(0);<\/script><\/body><\/html>`;
+            const b = new Blob([compiledHtml], { type: 'text/html' }); const url = URL.createObjectURL(b);
+            const a = document.createElement('a'); a.href = url; a.download = 'neoforge_output.html'; a.click();
+        }
+    </script>
+</body>
+</html>
